@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>🌊 水中浸物问题 · 3D探究实验室</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Inter', sans-serif; background: #F5F5F0; color: #1E3A5F; min-height: 100vh; display: flex; flex-direction: column; }
+        h1 { text-align: center; font-size: clamp(22px, 5vw, 28px); font-weight: 700; padding: 16px 0 8px; background: #F5F5F0; border-bottom: 2px solid #E3F2FD; }
+        .main-container { display: flex; flex: 1; padding: 16px 20px; gap: 20px; flex-wrap: wrap; }
+        .control-panel { width: 320px; background: #FFFFFF; border-radius: 20px; padding: 20px 18px; box-shadow: 0 8px 20px rgba(0,0,0,0.05); border: 1px solid #E3F2FD; height: fit-content; }
+        .panel-section { margin-bottom: 24px; }
+        .panel-title { font-weight: 600; font-size: 18px; margin-bottom: 14px; color: #0B3B5C; display: flex; align-items: center; gap: 8px; border-left: 5px solid #4FC3F7; padding-left: 12px; }
+        .mode-switch { display: flex; background: #F0F7FF; border-radius: 40px; padding: 4px; margin-bottom: 20px; }
+        .mode-btn { flex: 1; text-align: center; padding: 12px 0; border-radius: 36px; font-weight: 600; cursor: pointer; transition: 0.2s; color: #2C3E50; border: none; background: transparent; font-size: 16px; }
+        .mode-btn.active { background: #FFFFFF; box-shadow: 0 4px 8px rgba(0,0,0,0.05); color: #0288D1; }
+        .input-group { margin-bottom: 16px; }
+        .input-group label { display: block; font-weight: 500; font-size: 14px; margin-bottom: 6px; color: #1E3A5F; }
+        .input-group input { width: 100%; padding: 12px 14px; border: 1.5px solid #D9E9FA; border-radius: 14px; font-size: 16px; background: #FAFDFF; transition: border 0.2s; font-family: 'Inter', monospace; }
+        .input-group input:focus { border-color: #4FC3F7; outline: none; box-shadow: 0 0 0 3px rgba(79,195,247,0.2); }
+        .unit-hint { margin-left: 6px; color: #78909C; font-size: 13px; }
+        .action-buttons { display: flex; gap: 12px; margin-top: 24px; }
+        .btn { flex: 1; padding: 14px 0; border: none; border-radius: 40px; font-weight: 700; font-size: 16px; cursor: pointer; transition: 0.15s; box-shadow: 0 4px 8px rgba(0,0,0,0.05); }
+        .btn-primary { background: #FF9800; color: white; }
+        .btn-primary:hover { background: #F57C00; }
+        .btn-secondary { background: #757575; color: white; }
+        .viewer { flex: 1; min-width: 300px; background: #F0F0F0; border-radius: 24px; position: relative; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.8); border: 1px solid #CFDDE9; background-image: linear-gradient(rgba(180,200,220,0.2) 1px, transparent 1px), linear-gradient(90deg, rgba(180,200,220,0.2) 1px, transparent 1px); background-size: 30px 30px; }
+        #canvas-container { width: 100%; height: 100%; display: block; }
+        .view-toolbar { position: absolute; bottom: 16px; right: 16px; display: flex; gap: 8px; z-index: 10; background: rgba(255,255,255,0.8); backdrop-filter: blur(8px); padding: 6px 10px; border-radius: 48px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); border: 1px solid #BBDEFB; }
+        .view-btn { background: #BBDEFB; border: none; border-radius: 30px; padding: 8px 14px; font-weight: 600; color: #0D3B5E; cursor: pointer; font-size: 14px; transition: 0.2s; }
+        .calculation-area { margin: 10px 20px 20px; background: #FFFFFFE0; backdrop-filter: blur(8px); border-radius: 24px; padding: 18px 24px; border: 1px solid #E3F2FD; }
+        .calc-title { font-weight: 700; font-size: 18px; margin-bottom: 14px; color: #1E3A5F; }
+        .steps-container { display: flex; flex-direction: column; gap: 14px; }
+        .step-item { background: #F8FBFE; border-radius: 16px; padding: 14px 18px; border-left: 6px solid #4FC3F7; }
+        .step-title { font-weight: 700; font-size: 16px; color: #0288D1; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+        .step-detail { font-size: 14px; line-height: 1.5; color: #1E3A5F; }
+        .step-detail p { margin: 5px 0; }
+        .result-badge { background: #FFF3E0; border-radius: 20px; padding: 8px 16px; margin-top: 10px; border: 1px solid #FFB74D; }
+        .result-text { font-weight: 700; color: #D84315; font-size: 18px; }
+        .error-message { color: #C62828; font-size: 13px; margin-top: 4px; }
+        .mode-b-only { display: none; }
+        .hint-text { font-size: 13px; color: #546E7A; margin-top: 4px; }
+        @media (max-width: 900px) {
+            .main-container { flex-direction: column; }
+            .control-panel { width: 100%; }
+            .viewer { min-width: auto; height: 400px; }
+            .view-toolbar { bottom: 10px; right: 10px; }
+        }
+        /* 移动端适配 */
+        @media (max-width: 600px) {
+            h1 { font-size: 20px; padding: 12px 0 6px; }
+            .main-container { padding: 12px 12px; }
+            .control-panel { padding: 16px 14px; }
+            .btn { padding: 12px 0; }
+            .calculation-area { padding: 14px 16px; margin: 8px 12px 16px; }
+        }
+    </style>
+</head>
+<body>
+<h1>🌊 水中浸物问题探究</h1>
+<div class="main-container">
+    <div class="control-panel">
+        <div class="mode-switch">
+            <button class="mode-btn active" data-mode="A">📥 放入物体</button>
+            <button class="mode-btn" data-mode="B">📤 提起物体</button>
+        </div>
+        <div class="panel-section"><div class="panel-title">🧪 玻璃缸（容器）</div>
+            <div class="input-group"><label>长 <span class="unit-hint">cm</span></label><input type="number" id="container-l" value="20" step="0.1" min="0.1" max="200" inputmode="decimal"></div>
+            <div class="input-group"><label>宽 <span class="unit-hint">cm</span></label><input type="number" id="container-w" value="15" step="0.1" min="0.1" max="200" inputmode="decimal"></div>
+            <div class="input-group"><label>高 <span class="unit-hint">cm</span></label><input type="number" id="container-h" value="20" step="0.1" min="0.1" max="200" inputmode="decimal"></div>
+        </div>
+        <div class="panel-section"><div class="panel-title">🧱 物体（铁块/石块）</div>
+            <div class="input-group"><label>长 <span class="unit-hint">cm</span></label><input type="number" id="object-l" value="8" step="0.1" min="0.1" max="200" inputmode="decimal"></div>
+            <div class="input-group"><label>宽 <span class="unit-hint">cm</span></label><input type="number" id="object-w" value="8" step="0.1" min="0.1" max="200" inputmode="decimal"></div>
+            <div class="input-group"><label>高 <span class="unit-hint">cm</span></label><input type="number" id="object-h" value="10" step="0.1" min="0.1" max="200" inputmode="decimal"></div>
+        </div>
+        <div class="panel-section"><div class="panel-title">💧 初始水深</div>
+            <div class="input-group"><label>水深 <span class="unit-hint">cm</span></label><input type="number" id="water-depth" value="12" step="0.1" min="0.1" max="200" inputmode="decimal"></div>
+        </div>
+        <div class="panel-section mode-b-only" id="lift-section"><div class="panel-title">⬆️ 提起高度</div>
+            <div class="input-group"><label>提起 <span class="unit-hint">cm</span></label><input type="number" id="lift-height" value="3" step="0.1" min="0" inputmode="decimal"></div>
+            <div class="hint-text">注：提起高度不超过物体高度，若大于浸入深度可能完全提出水面。</div>
+        </div>
+        <div class="action-buttons"><button class="btn btn-primary" id="start-btn">▶ 开始演示</button><button class="btn btn-secondary" id="reset-btn">↻ 重置</button></div>
+        <div id="input-error-msg" class="error-message" style="margin-top: 12px;"></div>
+    </div>
+    <div class="viewer">
+        <div id="canvas-container"></div>
+        <div class="view-toolbar">
+            <button class="view-btn" data-view="front">▶ 正面</button>
+            <button class="view-btn" data-view="side">◀ 侧面</button>
+            <button class="view-btn" data-view="top">🔽 顶面</button>
+        </div>
+    </div>
+</div>
+<div class="calculation-area">
+    <div class="calc-title">📋 智能判断与计算过程</div>
+    <div class="steps-container" id="calculation-steps">
+        <div class="step-item"><div class="step-title">🔍 等待演示…</div><div class="step-detail">点击「开始演示」查看完整解析</div></div>
+    </div>
+</div>
+
+<script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+    // 检测WebGL支持
+    try {
+        const canvas = document.createElement('canvas');
+        const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+        if (!gl) {
+            document.getElementById('canvas-container').innerHTML = '<div style="padding:20px;text-align:center;color:#c62828;">您的浏览器不支持WebGL，无法显示3D动画。</div>';
+            throw new Error('WebGL not supported');
+        }
+    } catch(e) {
+        console.warn(e);
+    }
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#F0F0F0');
+    
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+    camera.position.set(28, 22, 35);
+    camera.lookAt(0, 8, 0);
+    
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // 限制最大2倍，避免性能问题
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+    
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(container.clientWidth, container.clientHeight);
+    labelRenderer.domElement.style.position = 'absolute';
+    labelRenderer.domElement.style.top = '0';
+    labelRenderer.domElement.style.left = '0';
+    labelRenderer.domElement.style.pointerEvents = 'none';
+    container.style.position = 'relative';
+    container.appendChild(labelRenderer.domElement);
+    
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.target.set(0, 8, 0);
+    controls.maxPolarAngle = Math.PI;
+    controls.enablePan = true;
+    controls.enableZoom = true;
+    controls.enableRotate = true;
+
+    // 光照
+    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+    dirLight.position.set(12, 25, 18);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024; // 降低分辨率提升性能
+    dirLight.shadow.mapSize.height = 1024;
+    const d = 35;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 60;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+    
+    const fillLight1 = new THREE.PointLight(0xb0d0ff, 0.6);
+    fillLight1.position.set(-10, 20, 10);
+    scene.add(fillLight1);
+    const fillLight2 = new THREE.PointLight(0xffeedd, 0.4);
+    fillLight2.position.set(5, 15, -20);
+    scene.add(fillLight2);
+    const bottomLight = new THREE.PointLight(0xaaccff, 0.5);
+    bottomLight.position.set(0, -5, 0);
+    scene.add(bottomLight);
+    
+    const gridHelper = new THREE.GridHelper(40, 20, 0x90A4AE, 0xB0BEC5);
+    gridHelper.position.y = -0.01;
+    scene.add(gridHelper);
+
+    let containerMesh, waterMesh, objectMesh;
+    let overflowParticles = [];
+    let overflowWaterMesh = null;
+    let fillBlockGroup = null;
+    let currentMode = 'A';
+    let animTimeline = null;
+    let overflowTimeline = null;
+    const levelIndicators = new THREE.Group(); scene.add(levelIndicators);
+    const labelGroup = new THREE.Group(); scene.add(labelGroup);
+
+    function deepPurgeCSS2DObjects() {
+        const toRemove = [];
+        scene.traverse(obj => { if (obj.isCSS2DObject) toRemove.push(obj); });
+        toRemove.forEach(obj => {
+            if (obj.parent) obj.parent.remove(obj);
+            if (obj.element) obj.element.remove();
+        });
+        while(levelIndicators.children.length) levelIndicators.remove(levelIndicators.children[0]);
+        while(labelGroup.children.length) labelGroup.remove(labelGroup.children[0]);
+    }
+
+    function buildScene(params) {
+        [containerMesh, waterMesh, objectMesh].forEach(m => { if(m) scene.remove(m); });
+        if (fillBlockGroup) scene.remove(fillBlockGroup);
+        deepPurgeCSS2DObjects();
+        const cl = params.cl, cw = params.cw, ch = params.ch, ol = params.ol, ow = params.ow, oh = params.oh, waterH = params.waterH;
+        
+        const glassGeo = new THREE.BoxGeometry(cl, ch, cw);
+        containerMesh = new THREE.Mesh(glassGeo, new THREE.MeshPhysicalMaterial({ 
+            color: 0xE1F5FE, transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0, clearcoat: 1, side: THREE.DoubleSide 
+        }));
+        containerMesh.castShadow = true;
+        containerMesh.receiveShadow = true;
+        containerMesh.position.y = ch/2;
+        scene.add(containerMesh);
+        containerMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(glassGeo), new THREE.LineBasicMaterial({ color: '#78909C' })));
+        
+        const waterGeo = new THREE.BoxGeometry(cl*0.98, waterH, cw*0.98);
+        waterMesh = new THREE.Mesh(waterGeo, new THREE.MeshPhongMaterial({ 
+            color: '#4FC3F7', transparent: true, opacity: 0.75, 
+            emissive: new THREE.Color(0x1a4d66).multiplyScalar(0.4),
+            side: THREE.DoubleSide
+        }));
+        waterMesh.castShadow = true;
+        waterMesh.receiveShadow = false;
+        waterMesh.position.y = waterH/2;
+        scene.add(waterMesh);
+        
+        objectMesh = new THREE.Mesh(new THREE.BoxGeometry(ol, oh, ow), new THREE.MeshStandardMaterial({ 
+            color: '#B0BEC5', roughness: 0.35, metalness: 0.75
+        }));
+        objectMesh.castShadow = true;
+        objectMesh.receiveShadow = true;
+        objectMesh.position.y = oh/2;
+        scene.add(objectMesh);
+        
+        clearOverflow();
+        fillBlockGroup = null;
+    }
+
+    function addWaterLevelIndicators(initialH, currentH, params) {
+        deepPurgeCSS2DObjects();
+        const cl = params.cl, cw = params.cw;
+        function createLevelLine(y, color, labelText) {
+            const group = new THREE.Group();
+            const thickness = 0.08, length = cl*1.02, width = cw*1.02;
+            const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.3 });
+            const bar1 = new THREE.Mesh(new THREE.BoxGeometry(length, thickness, 0.1), mat); bar1.position.set(0, y, -width/2); group.add(bar1);
+            const bar2 = bar1.clone(); bar2.position.set(0, y, width/2); group.add(bar2);
+            const bar3 = new THREE.Mesh(new THREE.BoxGeometry(0.1, thickness, width), mat); bar3.position.set(-length/2, y, 0); group.add(bar3);
+            const bar4 = bar3.clone(); bar4.position.set(length/2, y, 0); group.add(bar4);
+            const div = document.createElement('div');
+            div.textContent = labelText; div.style.color = '#FFF'; div.style.backgroundColor = color; div.style.padding = '4px 12px';
+            div.style.borderRadius = '20px'; div.style.fontSize = '16px'; div.style.fontWeight = 'bold'; div.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
+            div.style.border = '2px solid white'; div.style.pointerEvents = 'none';
+            const label = new CSS2DObject(div);
+            label.position.set(cl*0.6, y + 0.8, cw*0.4);
+            group.add(label);
+            return group;
+        }
+        levelIndicators.add(createLevelLine(initialH, '#2196F3', `📏 原始水深 ${initialH.toFixed(1)} cm`));
+        levelIndicators.add(createLevelLine(currentH, '#F44336', `📍 当前水深 ${currentH.toFixed(1)} cm`));
+    }
+
+    function resetToInitial() {
+        if (animTimeline) animTimeline.kill();
+        if (overflowTimeline) overflowTimeline.kill();
+        const params = readParams(); if (!params.valid) return;
+        buildScene(params);
+        const oh = params.oh, ch = params.ch;
+        if (currentMode === 'A') {
+            objectMesh.position.y = ch + oh/2 + 2.0;
+        } else {
+            objectMesh.position.y = oh/2;
+        }
+        waterMesh.position.y = params.waterH/2;
+        waterMesh.scale.y = params.waterH / waterMesh.geometry.parameters.height;
+        clearOverflow(); 
+        if (fillBlockGroup) { scene.remove(fillBlockGroup); fillBlockGroup = null; }
+        updateCalculationDisplay(null);
+    }
+
+    function readParams() {
+        const cl = +document.getElementById('container-l').value, cw = +document.getElementById('container-w').value, ch = +document.getElementById('container-h').value;
+        const ol = +document.getElementById('object-l').value, ow = +document.getElementById('object-w').value, oh = +document.getElementById('object-h').value;
+        const waterH = +document.getElementById('water-depth').value;
+        const lift = currentMode==='B' ? +document.getElementById('lift-height').value : 0;
+        const err = document.getElementById('input-error-msg');
+        if ([cl,cw,ch,ol,ow,oh,waterH].some(v=>v<=0||v>200)) { err.textContent = '❌ 所有尺寸必须为大于0且≤200的数字'; return {valid:false}; }
+        if (waterH > ch) { err.textContent = '❌ 初始水深不能超过容器高度'; return {valid:false}; }
+        if (ol > cl || ow > cw) { err.textContent = '❌ 物体底面无法放入容器'; return {valid:false}; }
+        if (currentMode==='B' && (lift < 0 || lift > oh)) { err.textContent = '❌ 提起高度必须在0到物体高度之间'; return {valid:false}; }
+        err.textContent = ''; 
+        return {valid:true, cl, cw, ch, ol, ow, oh, waterH, lift};
+    }
+
+    function generateDetailedExplanation(params, result) {
+        const { cl, cw, ch, ol, ow, oh, waterH, lift } = params;
+        const S_container = cl * cw;
+        const S_obj = ol * ow;
+        const V_obj = ol * ow * oh;
+        const V_water = S_container * waterH;
+        const immersedOriginal = Math.min(oh, waterH);
+        
+        let stepsHtml = '';
+        
+        if (currentMode === 'A') {
+            stepsHtml += `<div class="step-item"><div class="step-title">📐 已知条件</div><div class="step-detail">`;
+            stepsHtml += `<p>容器底面积 = ${cl} × ${cw} = ${S_container} cm²，高 ${ch} cm</p>`;
+            stepsHtml += `<p>物体底面积 = ${ol} × ${ow} = ${S_obj} cm²，高 ${oh} cm，体积 = ${V_obj} cm³</p>`;
+            stepsHtml += `<p>初始水深 = ${waterH} cm，水的体积 = ${S_container} × ${waterH} = ${V_water} cm³</p>`;
+            stepsHtml += `</div></div>`;
+            
+            stepsHtml += `<div class="step-item"><div class="step-title">🔎 判断浸没类型</div><div class="step-detail">`;
+            if (oh <= waterH) {
+                stepsHtml += `<p>物体高度 ${oh} cm ≤ 初始水深 ${waterH} cm，属于 <strong>完全浸没</strong>。</p>`;
+                const rise = V_obj / S_container;
+                const newH = waterH + rise;
+                if (newH > ch) {
+                    stepsHtml += `<p>完全浸没后水面高度 = ${waterH} + (${V_obj} ÷ ${S_container}) = ${newH.toFixed(2)} cm。</p>`;
+                    stepsHtml += `<p>但 ${newH.toFixed(2)} cm ＞ 容器高度 ${ch} cm，因此 <strong>水会溢出</strong>，实际水面高度 = ${ch} cm。</p>`;
+                    stepsHtml += `<p>溢出水的体积 = (${newH.toFixed(2)} - ${ch}) × ${S_container} = ${result.overflow.toFixed(2)} cm³。</p>`;
+                } else {
+                    stepsHtml += `<p>完全浸没后水面上升高度 = ${V_obj} ÷ ${S_container} = ${rise.toFixed(2)} cm。</p>`;
+                    stepsHtml += `<p>最终水面高度 = ${waterH} + ${rise.toFixed(2)} = ${newH.toFixed(2)} cm ≤ 容器高度，无水溢出。</p>`;
+                }
+            } else if (oh > ch) {
+                stepsHtml += `<p>物体高度 ${oh} cm ＞ 容器高度 ${ch} cm，属于 <strong>不完全浸没</strong>。</p>`;
+                const newH = V_water / (S_container - S_obj);
+                if (newH > ch) {
+                    stepsHtml += `<p>水面高度 = ${V_water} ÷ (${S_container} - ${S_obj}) = ${newH.toFixed(2)} cm ＞ 容器高，水溢出，实际水面 = ${ch} cm。</p>`;
+                } else {
+                    stepsHtml += `<p>水面高度 = ${V_water} ÷ (${S_container} - ${S_obj}) = ${newH.toFixed(2)} cm。</p>`;
+                }
+            } else {
+                stepsHtml += `<p>无法直接判断，使用 <strong>假设法</strong>。</p>`;
+                const assumeH = waterH + V_obj / S_container;
+                stepsHtml += `<p>假设完全浸没：新水面 = ${waterH} + ${V_obj} ÷ ${S_container} = ${assumeH.toFixed(2)} cm。</p>`;
+                if (assumeH >= oh) {
+                    stepsHtml += `<p>假设水面 ${assumeH.toFixed(2)} cm ≥ 物体高度 ${oh} cm，假设成立，属于 <strong>完全浸没</strong>。</p>`;
+                    if (assumeH > ch) stepsHtml += `<p>但假设水面 ＞ 容器高，水溢出，实际水面 = ${ch} cm。</p>`;
+                } else {
+                    stepsHtml += `<p>假设水面 ${assumeH.toFixed(2)} cm ＜ 物体高度，假设不成立，实际为 <strong>不完全浸没</strong>。</p>`;
+                    const newH = V_water / (S_container - S_obj);
+                    stepsHtml += `<p>重新计算：水面高度 = ${V_water} ÷ (${S_container} - ${S_obj}) = ${newH.toFixed(2)} cm。</p>`;
+                }
+            }
+            stepsHtml += `</div></div>`;
+            
+            stepsHtml += `<div class="step-item"><div class="step-title">✅ 最终结果</div><div class="step-detail">`;
+            stepsHtml += `<div class="result-badge"><span class="result-text">`;
+            if (result.overflow > 0) {
+                stepsHtml += `水面达到容器顶部 ${ch} cm，溢出水量 ${result.overflow.toFixed(2)} cm³`;
+            } else {
+                stepsHtml += `最终水面高度 = ${result.finalWaterH.toFixed(2)} cm`;
+            }
+            stepsHtml += `</span></div></div></div>`;
+        } else {
+            const actualLift = Math.min(lift, waterH);
+            const drop = (actualLift * S_obj) / (S_container - S_obj);
+            let wetLength = actualLift + drop;
+            let finalWaterH = Math.max(0, waterH - drop);
+            let isFullyLifted = false;
+            const actualWaterVolume = S_container * waterH - S_obj * immersedOriginal;
+            
+            if (wetLength > oh || wetLength > waterH) {
+                isFullyLifted = true;
+                wetLength = immersedOriginal;
+                finalWaterH = actualWaterVolume / S_container;
+            }
+            
+            stepsHtml += `<div class="step-item"><div class="step-title">📐 已知条件</div><div class="step-detail">`;
+            stepsHtml += `<p>容器底面积 = ${S_container} cm²</p>`;
+            stepsHtml += `<p>物体底面积 = ${S_obj} cm²，高 ${oh} cm</p>`;
+            stepsHtml += `<p>当前水深（物体已放入）= ${waterH} cm</p>`;
+            stepsHtml += `<p>物体浸没深度 = ${immersedOriginal} cm</p>`;
+            stepsHtml += `<p>水的实际体积 = ${S_container} × ${waterH} - ${S_obj} × ${immersedOriginal} = ${actualWaterVolume.toFixed(2)} cm³</p>`;
+            stepsHtml += `<p>提起高度 = ${actualLift} cm</p>`;
+            stepsHtml += `</div></div>`;
+            
+            stepsHtml += `<div class="step-item"><div class="step-title">🔎 分析与计算</div><div class="step-detail">`;
+            stepsHtml += `<p>水面下降高度 = (提起高度 × 物体底面积) ÷ (容器底面积 - 物体底面积)</p>`;
+            stepsHtml += `<p>代入：下降 = (${actualLift} × ${S_obj}) ÷ (${S_container} - ${S_obj}) = ${drop.toFixed(2)} cm</p>`;
+            stepsHtml += `<p>浸湿部分长度（计算值）= 提起高度 + 水面下降高度 = ${actualLift} + ${drop.toFixed(2)} = ${(actualLift + drop).toFixed(2)} cm</p>`;
+            
+            if (isFullyLifted) {
+                const reason = (actualLift + drop) > oh ? `大于物体高度 ${oh} cm` : `大于当前水深 ${waterH} cm`;
+                stepsHtml += `<p>⚠️ 计算浸湿长度 ${(actualLift + drop).toFixed(2)} cm ${reason}，说明物体已被 <strong>完全提出水面</strong>。</p>`;
+                stepsHtml += `<p>浸湿部分长度修正为物体原本浸没深度 = ${immersedOriginal} cm。</p>`;
+                stepsHtml += `<p>最终水深 = 水的体积 ÷ 容器底面积 = ${actualWaterVolume.toFixed(2)} ÷ ${S_container} = ${finalWaterH.toFixed(2)} cm。</p>`;
+            } else {
+                stepsHtml += `<p>浸湿部分长度 = ${wetLength.toFixed(2)} cm (≤ 物体高度且 ≤ 水深，符合实际)</p>`;
+                stepsHtml += `<p>最终水深 = 当前水深 - 下降高度 = ${waterH} - ${drop.toFixed(2)} = ${finalWaterH.toFixed(2)} cm</p>`;
+            }
+            stepsHtml += `</div></div>`;
+            
+            stepsHtml += `<div class="step-item"><div class="step-title">✅ 最终结果</div><div class="step-detail">`;
+            stepsHtml += `<div class="result-badge"><span class="result-text">`;
+            stepsHtml += `浸湿部分长度 = ${wetLength.toFixed(2)} cm`;
+            if (!isFullyLifted) {
+                stepsHtml += `，最终水深 = ${finalWaterH.toFixed(2)} cm`;
+            } else {
+                stepsHtml += `（物体完全提出水面）`;
+            }
+            stepsHtml += `</span></div></div></div>`;
+            
+            result.finalWaterH = finalWaterH;
+            result.wetLength = wetLength;
+            result.drop = drop;
+            result.isFullyLifted = isFullyLifted;
+        }
+        return stepsHtml;
+    }
+
+    function startDemo() {
+        const params = readParams(); if (!params.valid) return;
+        if (animTimeline) animTimeline.kill();
+        if (overflowTimeline) overflowTimeline.kill();
+        deepPurgeCSS2DObjects();
+        clearOverflow();
+        if (fillBlockGroup) { scene.remove(fillBlockGroup); fillBlockGroup = null; }
+        
+        const {cl, cw, ch, ol, ow, oh, waterH, lift} = params;
+        const S_container = cl*cw, S_obj = ol*ow, V_obj = ol*ow*oh;
+        const immersedOriginal = Math.min(oh, waterH);
+        const actualWaterVolume = S_container * waterH - S_obj * immersedOriginal;
+        let result = { finalWaterH: waterH, overflow: 0 };
+        let objTargetY = oh/2, waterTargetY = waterH/2;
+        let isFullyLifted = false;
+        let actualLiftAmount = Math.min(lift, waterH);
+        
+        if (currentMode === 'A') {
+            if (oh <= waterH) {
+                const rise = V_obj / S_container, newH = waterH + rise;
+                result.finalWaterH = Math.min(newH, ch); result.overflow = newH > ch ? (newH-ch)*S_container : 0;
+            } else if (oh > ch) {
+                const newH = (S_container * waterH) / (S_container - S_obj); result.finalWaterH = Math.min(newH, ch);
+                result.overflow = newH > ch ? (newH-ch)*(S_container-S_obj) : 0;
+            } else {
+                const assumeH = waterH + V_obj/S_container;
+                if (assumeH >= oh) {
+                    result.finalWaterH = Math.min(assumeH, ch); result.overflow = assumeH > ch ? (assumeH-ch)*S_container : 0;
+                } else {
+                    const newH = (S_container * waterH) / (S_container - S_obj); result.finalWaterH = Math.min(newH, ch);
+                    result.overflow = newH > ch ? (newH-ch)*(S_container-S_obj) : 0;
+                }
+            }
+            waterTargetY = result.finalWaterH/2;
+            objTargetY = oh/2;
+        } else {
+            const drop = (actualLiftAmount * S_obj) / (S_container - S_obj);
+            let wetLength = actualLiftAmount + drop;
+            let finalWaterH = Math.max(0, waterH - drop);
+            
+            if (wetLength > oh || wetLength > waterH) {
+                isFullyLifted = true;
+                wetLength = immersedOriginal;
+                finalWaterH = actualWaterVolume / S_container;
+                actualLiftAmount = immersedOriginal;
+            }
+            
+            result.finalWaterH = finalWaterH;
+            result.wetLength = wetLength;
+            result.isFullyLifted = isFullyLifted;
+            
+            waterTargetY = finalWaterH/2;
+            objTargetY = oh/2 + actualLiftAmount;
+        }
+        
+        const stepsHtml = generateDetailedExplanation(params, result);
+        document.getElementById('calculation-steps').innerHTML = stepsHtml;
+        buildScene(params);
+        
+        if (currentMode === 'A') {
+            const touchY = waterH + oh/2, startY = ch + oh/2 + 2.0;
+            objectMesh.position.y = startY; waterMesh.position.y = waterH/2; waterMesh.scale.y = waterH / waterMesh.geometry.parameters.height;
+            const tl = gsap.timeline({ defaults: { duration: 0.9, ease: "power2.inOut" }, onComplete: () => addWaterLevelIndicators(waterH, result.finalWaterH, params) });
+            if (startY > touchY) tl.to(objectMesh.position, { y: touchY, duration: 1.0 }, 0);
+            tl.to(objectMesh.position, { y: objTargetY, duration: 1.4 }, "+=0.1")
+              .to(waterMesh.position, { y: waterTargetY, duration: 1.4 }, "<")
+              .to(waterMesh.scale, { y: result.finalWaterH / waterMesh.geometry.parameters.height, duration: 1.4 }, "<");
+            if (result.overflow > 0) tl.call(() => createOverflowEffect(params, result.overflow), null, "+=0.3");
+            animTimeline = tl;
+        } else {
+            objectMesh.position.y = oh/2; 
+            waterMesh.position.y = waterH/2; 
+            waterMesh.scale.y = waterH / waterMesh.geometry.parameters.height;
+            
+            const blockHeight = actualLiftAmount;
+            
+            fillBlockGroup = new THREE.Group();
+            fillBlockGroup.position.y = blockHeight;
+            fillBlockGroup.position.x = objectMesh.position.x;
+            fillBlockGroup.position.z = objectMesh.position.z;
+            
+            const fillBlockGeo = new THREE.BoxGeometry(ol*0.98, blockHeight, ow*0.98);
+            const fillBlockMat = new THREE.MeshPhongMaterial({
+                color: '#FF7043',
+                transparent: true,
+                opacity: 0.9,
+                emissive: new THREE.Color(0xD84315).multiplyScalar(0.3)
+            });
+            const blockMesh = new THREE.Mesh(fillBlockGeo, fillBlockMat);
+            blockMesh.castShadow = true;
+            blockMesh.receiveShadow = false;
+            blockMesh.position.y = -blockHeight / 2;
+            fillBlockGroup.add(blockMesh);
+            
+            const edges = new THREE.EdgesGeometry(fillBlockGeo);
+            const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: '#BF360C' }));
+            blockMesh.add(line);
+            
+            scene.add(fillBlockGroup);
+            
+            const tl = gsap.timeline({
+                defaults: { duration: 1.2, ease: "power2.inOut" },
+                onComplete: () => addWaterLevelIndicators(waterH, result.finalWaterH, params)
+            });
+            
+            tl.to(objectMesh.position, { y: objTargetY, duration: 1.2 }, 0)
+              .fromTo(blockMesh.material, { opacity: 0 }, { opacity: 0.9, duration: 0.6 }, 0)
+              .to(waterMesh.position, { y: waterTargetY, duration: 1.8, ease: "power2.inOut" }, "+=0.2")
+              .to(waterMesh.scale, { y: result.finalWaterH / waterMesh.geometry.parameters.height, duration: 1.8, ease: "power2.inOut" }, "<")
+              .to(fillBlockGroup.scale, { y: 0, duration: 1.8, ease: "power2.inOut" }, "<")
+              .to(blockMesh.material, { opacity: 0, duration: 1.5 }, "<")
+              .call(() => { if (fillBlockGroup) { scene.remove(fillBlockGroup); fillBlockGroup = null; } });
+            
+            animTimeline = tl;
+        }
+    }
+
+    function updateCalculationDisplay(exp) {
+        if (!exp) {
+            document.getElementById('calculation-steps').innerHTML = `<div class="step-item"><div class="step-title">🔍 等待演示…</div><div class="step-detail">点击「开始演示」查看完整解析</div></div>`;
+        }
+    }
+
+    function clearOverflow() {
+        if (overflowTimeline) overflowTimeline.kill();
+        overflowParticles.forEach(p => scene.remove(p));
+        overflowParticles = [];
+        if (overflowWaterMesh) { scene.remove(overflowWaterMesh); overflowWaterMesh = null; }
+    }
+
+    function createOverflowEffect(params, overflowVolume) {
+        clearOverflow();
+        const cl = params.cl, cw = params.cw, ch = params.ch;
+        const color = '#01579B';
+        const puddleGeo = new THREE.CircleGeometry(Math.max(cl, cw) * 0.8, 32);
+        const puddleMat = new THREE.MeshPhongMaterial({ color: '#0277BD', transparent: true, opacity: 0, side: THREE.DoubleSide, emissive: new THREE.Color(0x014377).multiplyScalar(0.2) });
+        overflowWaterMesh = new THREE.Mesh(puddleGeo, puddleMat);
+        overflowWaterMesh.rotation.x = -Math.PI / 2;
+        overflowWaterMesh.position.y = 0.05;
+        overflowWaterMesh.receiveShadow = true;
+        scene.add(overflowWaterMesh);
+        
+        const positions = [];
+        const edges = [
+            { x: -cl/2, z: -cw/2, dir: 'x', len: cl }, { x: -cl/2, z: cw/2, dir: 'x', len: cl },
+            { x: -cl/2, z: -cw/2, dir: 'z', len: cw }, { x: cl/2, z: -cw/2, dir: 'z', len: cw }
+        ];
+        edges.forEach(edge => {
+            for (let i = 0; i < 6; i++) {
+                const t = (i + 0.5) / 6;
+                let px, pz;
+                if (edge.dir === 'x') { px = edge.x + t * edge.len; pz = edge.z; }
+                else { px = edge.x; pz = edge.z + t * edge.len; }
+                positions.push({ x: px, z: pz });
+            }
+        });
+        positions.forEach(pos => {
+            const particle = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.4, 0.25), new THREE.MeshPhongMaterial({ color, transparent: true, opacity: 0.85, emissive: new THREE.Color(0x012b4c).multiplyScalar(0.5) }));
+            particle.position.set(pos.x, ch - 0.2, pos.z);
+            particle.castShadow = true; particle.receiveShadow = false;
+            scene.add(particle); overflowParticles.push(particle);
+        });
+        overflowTimeline = gsap.timeline();
+        overflowParticles.forEach((particle, idx) => {
+            const startY = ch - 0.2, endY = 0.15, duration = 1.8 + Math.random() * 0.8, delay = idx * 0.02;
+            const outwardX = Math.sign(particle.position.x) * 0.3, outwardZ = Math.sign(particle.position.z) * 0.3;
+            overflowTimeline.to(particle.position, { y: endY, x: particle.position.x + outwardX * 0.5, z: particle.position.z + outwardZ * 0.5, duration, ease: "power1.in", delay }, 0);
+            overflowTimeline.to(particle.scale, { x: 0.5, y: 0.2, z: 0.5, duration: duration*0.8, ease: "sine.in", delay }, 0);
+            overflowTimeline.to(particle.material, { opacity: 0, duration: duration*0.6, ease: "sine.in", delay: delay + duration*0.3 }, 0);
+        });
+        overflowTimeline.to(overflowWaterMesh.material, { opacity: 0.6, duration: 2.0, ease: "sine.inOut" }, 0.5);
+        overflowTimeline.call(() => { overflowParticles.forEach(p => scene.remove(p)); overflowParticles = []; }, null, "+=0.5");
+    }
+
+    function setView(pos, target) {
+        gsap.to(camera.position, { x: pos.x, y: pos.y, z: pos.z, duration: 1 });
+        gsap.to(controls.target, { x: target.x, y: target.y, z: target.z, duration: 1, onUpdate: () => controls.update() });
+    }
+
+    function initUI() {
+        document.querySelectorAll('.mode-btn').forEach(btn => btn.addEventListener('click', e => {
+            document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+            btn.classList.add('active'); currentMode = btn.dataset.mode;
+            document.getElementById('lift-section').style.display = currentMode==='B' ? 'block' : 'none';
+            resetToInitial();
+        }));
+        document.getElementById('start-btn').addEventListener('click', startDemo);
+        document.getElementById('reset-btn').addEventListener('click', resetToInitial);
+        document.querySelectorAll('.view-btn').forEach(btn => btn.addEventListener('click', () => {
+            const v = btn.dataset.view, ch = readParams().ch || 20;
+            if (v==='front') setView(new THREE.Vector3(0, ch*0.8, ch*1.8), new THREE.Vector3(0, ch*0.5, 0));
+            if (v==='side') setView(new THREE.Vector3(ch*1.8, ch*0.8, 0), new THREE.Vector3(0, ch*0.5, 0));
+            if (v==='top') setView(new THREE.Vector3(0, ch*2.2, 0.1), new THREE.Vector3(0, ch*0.4, 0));
+        }));
+        window.addEventListener('resize', onWindowResize);
+        resetToInitial();
+    }
+
+    function onWindowResize() {
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+        renderer.setSize(width, height);
+        labelRenderer.setSize(width, height);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+        labelRenderer.render(scene, camera);
+    }
+
+    initUI();
+    animate();
+</script>
+</body>
+</html>
